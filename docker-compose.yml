@@ -1,0 +1,25 @@
+services:
+  aether:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aether_cmms
+    env_file:
+      - .env
+    environment:
+      - AETHER_CMMS_DB=/app/data/aether_cmms.db
+      - AETHER_AUTH_DB=/app/data/aether_auth.db
+    volumes:
+      - aether_data:/app/data
+    ports:
+      - "${AETHER_PORT:-8040}:8040"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8040/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  aether_data:

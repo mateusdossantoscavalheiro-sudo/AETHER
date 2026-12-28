@@ -1,0 +1,31 @@
+# Secrets & local env
+.env
+*.env.local
+
+# Git & docs
+.git
+.github
+docs
+README.md
+LICENSE
+
+# Python caches & tests
+__pycache__
+*.py[cod]
+.pytest_cache
+.venv
+venv
+tests
+
+# Runtime data
+data
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# IDE / OS
+.vscode
+.idea
+.DS_Store
+Thumbs.db

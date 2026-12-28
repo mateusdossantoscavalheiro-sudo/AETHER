@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AETHER — CMMS &amp; Reliability Suite</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #121722;
+      --surface-2: #182030;
+      --border: #243047;
+      --text: #e6ecf5;
+      --muted: #8b9bb4;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --crit: #ef4444;
+      --high: #f97316;
+      --med: #eab308;
+      --low: #38bdf8;
+      --radius: 10px;
+      --font: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    button {
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { border-color: var(--accent); }
+    .btn-primary {
+      background: var(--accent);
+      color: #06131f;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-ghost { background: transparent; }
+
+    /* Topbar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: baseline; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.12em; color: var(--accent); }
+    .brand span { color: var(--muted); font-size: 12px; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .lang-switcher {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .lang-switcher button {
+      border: none;
+      border-radius: 0;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      background: transparent;
+      color: var(--muted);
+    }
+    .lang-switcher button.active {
+      background: var(--accent);
+      color: #06131f;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .badge-crit { color: #fecaca; background: rgba(239,68,68,0.18); border-color: var(--crit); }
+    .badge-ok { color: #bbf7d0; background: rgba(34,197,94,0.16); border-color: var(--ok); }
+    .badge-warn { color: #fde68a; background: rgba(245,158,11,0.16); border-color: var(--warn); }
+
+    /* Layout */
+    .container { max-width: 1400px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 22px; }
+    .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 10px; flex-wrap: wrap; }
+    .section-header h2 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .actions-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* KPI Summary */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .kpi-val { font-size: 26px; font-weight: 700; margin-top: 4px; }
+
+    /* Reliability Scorecard */
+    .asset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+    .asset-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .asset-meta { flex: 1; min-width: 0; }
+    .asset-name { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .asset-id { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+    .asset-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; font-size: 11px; }
+    .asset-stats strong { display: block; font-size: 13px; color: var(--text); }
+    .asset-stats span { color: var(--muted); }
+
+    /* Kanban */
+    .kanban { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 12px; overflow-x: auto; }
+    .kanban-col {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px;
+      min-height: 200px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .col-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding: 2px 4px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .mwo-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s;
+    }
+    .mwo-card:hover { transform: translateY(-1px); border-color: var(--accent); }
+    .mwo-card.prio-CRITICAL { border-left-color: var(--crit); }
+    .mwo-card.prio-HIGH { border-left-color: var(--high); }
+    .mwo-card.prio-MEDIUM { border-left-color: var(--med); }
+    .mwo-card.prio-LOW { border-left-color: var(--low); }
+    .mwo-top { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .mwo-asset { font-weight: 600; font-size: 13px; }
+    .mwo-sig { font-size: 11px; color: var(--accent); margin-top: 3px; word-break: break-word; }
+    .mwo-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 11px; color: var(--muted); }
+    .empty-col { color: var(--muted); font-size: 12px; text-align: center; padding: 20px 6px; }
+
+    /* Table */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+
+    /* Drawer / Modal */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 14, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .overlay.open { display: flex; }
+    .drawer-overlay { justify-content: flex-end; padding: 0; }
+    .modal, .drawer {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal { width: 100%; max-width: 420px; border-radius: var(--radius); }
+    .drawer { width: 100%; max-width: 460px; height: 100vh; overflow-y: auto; border-left: 1px solid var(--border); }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .error-text { color: #fca5a5; font-size: 12px; min-height: 16px; }
+
+    .checklist-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 13px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--surface-2);
+    }
+    .checklist-item input { margin-top: 2px; }
+    .hidden { display: none !important; }
+
+    @media (max-width: 960px) {
+      .kanban { grid-template-columns: repeat(2, minmax(220px, 1fr)); }
+    }
+    @media (max-width: 600px) {
+      .kanban { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Auth Overlay -->
+  <div id="authOverlay" class="overlay">
+    <form id="authForm" class="modal">
+      <div>
+        <h2 id="authTitle" style="margin:0 0 4px;"></h2>
+        <div id="authSubtitle" style="font-size:12px;color:var(--muted);"></div>
+      </div>
+      <div class="field">
+        <label for="authUser" data-i18n="username"></label>
+        <input id="authUser" type="text" required autocomplete="username" />
+      </div>
+      <div class="field">
+        <label for="authPass" data-i18n="password"></label>
+        <input id="authPass" type="password" required autocomplete="current-password" />
+      </div>
+      <div id="authError" class="error-text"></div>
+      <button id="authSubmitBtn" type="submit" class="btn-primary"></button>
+    </form>
+  </div>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="brand">
+      <h1 data-i18n="app_title"></h1>
+      <span data-i18n="app_subtitle"></span>
+    </div>
+    <div class="topbar-right">
+      <div class="lang-switcher" id="langSwitcher">
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="pt-BR">PT-BR</button>
+        <button type="button" data-lang="de">DE</button>
+        <button type="button" data-lang="es">ES</button>
+      </div>
+      <span id="userBadge" class="badge hidden"></span>
+      <button id="logoutBtn" type="button" class="btn-ghost hidden" data-i18n="logout"></button>
+    </div>
+  </header>
+
+  <main id="appMain" class="container hidden">
+    <!-- KPI Strip -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label" data-i18n="kpi_open_mwos"></div>
+        <div class="kpi-val" id="kpiOpenMwos">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label" data-i18n="kpi_avg_availability"></div>
+        <div class="kpi-val" id="kpiAvgAvail">--%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label" data-i18n="kpi_low_stock"></div>
+        <div class="kpi-val" id="kpiLowStock">0</div>
+      </div>
+    </section>
+
+    <!-- Reliability Scorecard -->
+    <section>
+      <div class="section-header">
+        <h2 data-i18n="section_reliability"></h2>
+        <div class="actions-row">
+          <button id="refreshBtn" type="button" data-i18n="refresh"></button>
+        </div>
+      </div>
+      <div id="assetGrid" class="asset-grid"></div>
+    </section>
+
+    <!-- Kanban Board -->
+    <section>
+      <div class="section-header">
+        <h2 data-i18n="section_kanban"></h2>
+        <div class="actions-row">
+          <button id="simulateFaultBtn" type="button" style="border-color:var(--crit);color:#fecaca;" data-i18n="simulate_fault"></button>
+          <button id="newMwoBtn" type="button" class="btn-primary" data-i18n="new_mwo"></button>
+        </div>
+      </div>
+      <div id="kanbanBoard" class="kanban"></div>
+    </section>
+
+    <!-- Spare Parts -->
+    <section class="panel">
+      <div class="section-header">
+        <h2 data-i18n="section_parts"></h2>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th data-i18n="part_sku"></th>
+            <th data-i18n="part_name"></th>
+            <th data-i18n="qty_on_hand"></th>
+            <th data-i18n="min_stock"></th>
+            <th data-i18n="status"></th>
+            <th data-i18n="actions"></th>
+          </tr>
+        </thead>
+        <tbody id="partsBody"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <!-- FMEA Diagnostic Drawer -->
+  <div id="drawerOverlay" class="overlay drawer-overlay">
+    <div class="drawer">
+      <div class="section-header" style="margin:0;">
+        <h2 data-i18n="drawer_title"></h2>
+        <button id="closeDrawerBtn" type="button" data-i18n="close"></button>
+      </div>
+      <div id="drawerMeta"></div>
+      <div id="drawerFmea"></div>
+      <form id="transitionForm" style="display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--border);padding-top:12px;">
+        <div class="field">
+          <label for="trStatus" data-i18n="transition_status"></label>
+          <select id="trStatus">
+            <option value="OPEN">OPEN</option>
+            <option value="IN_PROGRESS">IN_PROGRESS</option>
+            <option value="WAITING_PARTS">WAITING_PARTS</option>
+            <option value="CLOSED">CLOSED</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="trPart" data-i18n="use_part"></label>
+          <select id="trPart"></select>
+        </div>
+        <div class="field">
+          <label for="trNotes" data-i18n="notes"></label>
+          <textarea id="trNotes" rows="3"></textarea>
+        </div>
+        <div id="trError" class="error-text"></div>
+        <button id="trSubmitBtn" type="submit" class="btn-primary" data-i18n="save_transition"></button>
+      </form>
+    </div>
+  </div>
+
+  <!-- New MWO Modal -->
+  <div id="newMwoOverlay" class="overlay">
+    <form id="newMwoForm" class="modal">
+      <h2 style="margin:0;" data-i18n="new_mwo"></h2>
+      <div class="field">
+        <label for="mwoAsset" data-i18n="asset"></label>
+        <select id="mwoAsset">
+          <option value="press_01">press_01</option>
+          <option value="cnc_01">cnc_01</option>
+          <option value="conveyor_01">conveyor_01</option>
+          <option value="robot_01">robot_01</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="mwoPriority" data-i18n="priority"></label>
+        <select id="mwoPriority">
+          <option value="CRITICAL">CRITICAL</option>
+          <option value="HIGH" selected>HIGH</option>
+          <option value="MEDIUM">MEDIUM</option>
+          <option value="LOW">LOW</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="mwoSymptom" data-i18n="symptom"></label>
+        <select id="mwoSymptom">
+          <option value="HIGH_VIB_HIGH_TEMP">HIGH_VIB_HIGH_TEMP</option>
+          <option value="HIGH_VIB_NORMAL_TEMP">HIGH_VIB_NORMAL_TEMP</option>
+          <option value="NETWORK_LOSS">NETWORK_LOSS</option>
+          <option value="CYCLE_DRIFT">CYCLE_DRIFT</option>
+        </select>
+      </div>
+      <div id="newMwoError" class="error-text"></div>
+      <div class="actions-row" style="justify-content:flex-end;">
+        <button id="cancelNewMwoBtn" type="button" class="btn-ghost" data-i18n="cancel"></button>
+        <button type="submit" class="btn-primary" data-i18n="create_mwo"></button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const state = {
+      lang: localStorage.getItem("aether_lang") || "en",
+      dict: {},
+      user: null,
+      needsSetup: false,
+      mwos: [],
+      parts: [],
+      activeMwo: null,
+    };
+
+    const t = (key) => state.dict[key] || key;
+
+    async function loadLang(lang) {
+      const res = await fetch(`/static/i18n/${lang}.json`);
+      if (!res.ok) return;
+      state.lang = lang;
+      state.dict = await res.json();
+      localStorage.setItem("aether_lang", lang);
+      document.documentElement.lang = lang;
+      applyTranslations();
+    }
+
+    function applyTranslations() {
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        el.textContent = t(el.dataset.i18n);
+      });
+      document.querySelectorAll("#langSwitcher button").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.lang === state.lang);
+      });
+      updateAuthModalText();
+      if (state.user) renderAll();
+    }
+
+    function updateAuthModalText() {
+      const titleEl = document.getElementById("authTitle");
+      const subEl = document.getElementById("authSubtitle");
+      const btnEl = document.getElementById("authSubmitBtn");
+      if (state.needsSetup) {
+        titleEl.textContent = t("setup_title");
+        subEl.textContent = t("setup_subtitle");
+        btnEl.textContent = t("create_admin");
+      } else {
+        titleEl.textContent = t("login_title");
+        subEl.textContent = t("login_subtitle");
+        btnEl.textContent = t("sign_in");
+      }
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+        ...opts,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.detail || `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    async function checkAuth() {
+      const status = await api("/api/v1/auth/status");
+      state.needsSetup = status.needs_setup;
+      if (status.authenticated) {
+        state.user = { username: status.username, role: status.role };
+        document.getElementById("authOverlay").classList.remove("open");
+        document.getElementById("appMain").classList.remove("hidden");
+        const badge = document.getElementById("userBadge");
+        badge.textContent = `${status.username} · ${status.role.toUpperCase()}`;
+        badge.classList.remove("hidden");
+        document.getElementById("logoutBtn").classList.remove("hidden");
+        const canEdit = ["admin", "engineer", "technician"].includes(status.role);
+        document.getElementById("newMwoBtn").classList.toggle("hidden", !canEdit);
+        document.getElementById("simulateFaultBtn").classList.toggle("hidden", !canEdit);
+        await refreshData();
+      } else {
+        state.user = null;
+        document.getElementById("appMain").classList.add("hidden");
+        document.getElementById("userBadge").classList.add("hidden");
+        document.getElementById("logoutBtn").classList.add("hidden");
+        updateAuthModalText();
+        document.getElementById("authOverlay").classList.add("open");
+      }
+    }
+
+    async function refreshData() {
+      const [overview, mwoRes, partsRes] = await Promise.all([
+        api("/api/v1/reliability/overview"),
+        api("/api/v1/mwo"),
+        api("/api/v1/parts"),
+      ]);
+      state.overview = overview;
+      state.mwos = mwoRes.items || [];
+      state.parts = partsRes.items || [];
+      renderAll();
+    }
+
+    function gaugeSvg(pct) {
+      const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+      const r = 24;
+      const c = 2 * Math.PI * r;
+      const offset = c - (clamped / 100) * c;
+      const color = clamped >= 98 ? "#22c55e" : clamped >= 95 ? "#f59e0b" : "#ef4444";
+      return `
+        <svg width="64" height="64" viewBox="0 0 64 64" aria-label="${clamped}%">
+          <circle cx="32" cy="32" r="${r}" fill="none" stroke="#243047" stroke-width="6"></circle>
+          <circle cx="32" cy="32" r="${r}" fill="none" stroke="${color}" stroke-width="6"
+            stroke-dasharray="${c}" stroke-dashoffset="${offset}"
+            stroke-linecap="round" transform="rotate(-90 32 32)"></circle>
+          <text x="32" y="36" text-anchor="middle" fill="#e6ecf5" font-size="11" font-weight="700">${clamped.toFixed(0)}%</text>
+        </svg>`;
+    }
+
+    function renderAll() {
+      if (!state.overview) return;
+      document.getElementById("kpiOpenMwos").textContent = state.overview.summary.open_mwos;
+      document.getElementById("kpiAvgAvail").textContent = `${state.overview.summary.avg_availability_pct.toFixed(1)}%`;
+      document.getElementById("kpiLowStock").textContent = state.overview.summary.low_stock_count;
+
+      const assetGrid = document.getElementById("assetGrid");
+      assetGrid.innerHTML = state.overview.assets.map((a) => `
+        <div class="asset-card">
+          ${gaugeSvg(a.availability_pct)}
+          <div class="asset-meta">
+            <div class="asset-name">${a.name}</div>
+            <div class="asset-id">${a.asset_id} · ${t("kpi_target")} ${a.target_availability_pct}%</div>
+            <div class="asset-stats">
+              <div><strong>${a.mtbf_hours !== null ? a.mtbf_hours + "h" : t("no_failures")}</strong><span>${t("mtbf")}</span></div>
+              <div><strong>${a.mttr_hours}h</strong><span>${t("mttr")}</span></div>
+              <div><strong>${a.failure_count}</strong><span>${t("failures")}</span></div>
+            </div>
+          </div>
+        </div>
+      `).join("");
+
+      const cols = [
+        { status: "OPEN", label: t("col_open") },
+        { status: "IN_PROGRESS", label: t("col_in_progress") },
+        { status: "WAITING_PARTS", label: t("col_waiting_parts") },
+        { status: "CLOSED", label: t("col_closed") },
+      ];
+      const board = document.getElementById("kanbanBoard");
+      board.innerHTML = cols.map((col) => {
+        const items = state.mwos.filter((m) => m.status === col.status);
+        const cards = items.length
+          ? items.map((m) => `
+            <div class="mwo-card prio-${m.priority}" data-mwo="${m.mwo_id}">
+              <div class="mwo-top">
+                <span>${m.mwo_id}</span>
+                <span>${m.priority}</span>
+              </div>
+              <div class="mwo-asset">${m.asset_id}</div>
+              <div class="mwo-sig">${m.symptom_signature}</div>
+              <div class="mwo-foot">
+                <span>${m.fmea ? `${t("rpn_badge")} ${m.fmea.rpn}` : m.source}</span>
+                <span>${m.repair_minutes ? `${m.repair_minutes}m` : (m.anomaly_score ? `${t("score")} ${m.anomaly_score}` : "")}</span>
+              </div>
+            </div>
+          `).join("")
+          : `<div class="empty-col">${t("empty_column")}</div>`;
+        return `
+          <div class="kanban-col">
+            <div class="col-title"><span>${col.label}</span><span>${items.length}</span></div>
+            ${cards}
+          </div>`;
+      }).join("");
+
+      board.querySelectorAll(".mwo-card").forEach((el) => {
+        el.addEventListener("click", () => openDrawer(el.dataset.mwo));
+      });
+
+      const canRestock = state.user && ["admin", "engineer"].includes(state.user.role);
+      const tbody = document.getElementById("partsBody");
+      tbody.innerHTML = state.parts.map((p) => `
+        <tr>
+          <td><code>${p.part_sku}</code></td>
+          <td>${p.name}</td>
+          <td>${p.qty_on_hand}</td>
+          <td>${p.min_stock}</td>
+          <td><span class="badge ${p.low_stock ? "badge-crit" : "badge-ok"}">${p.low_stock ? t("low_stock") : t("ok_stock")}</span></td>
+          <td>${canRestock ? `<button type="button" data-restock="${p.part_sku}">${t("restock")} +2</button>` : `<span style="color:var(--muted);font-size:12px;">${t("read_only")}</span>`}</td>
+        </tr>
+      `).join("");
+
+      tbody.querySelectorAll("[data-restock]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          await api(`/api/v1/parts/${btn.dataset.restock}/restock`, {
+            method: "POST",
+            body: JSON.stringify({ qty_add: 2 }),
+          });
+          await refreshData();
+        });
+      });
+    }
+
+    function openDrawer(mwoId) {
+      const mwo = state.mwos.find((m) => m.mwo_id === mwoId);
+      if (!mwo) return;
+      state.activeMwo = mwo;
+
+      document.getElementById("drawerMeta").innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>${mwo.mwo_id}</strong>
+          <span class="badge ${mwo.priority === "CRITICAL" ? "badge-crit" : "badge-warn"}">${mwo.priority}</span>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;">${mwo.asset_name} (${mwo.asset_id}) · ${mwo.symptom_signature}</div>
+      `;
+
+      const fmeaEl = document.getElementById("drawerFmea");
+      if (mwo.fmea) {
+        const steps = mwo.fmea.checklist.map((step) => `
+          <label class="checklist-item"><input type="checkbox" /><span>${step}</span></label>
+        `).join("");
+        fmeaEl.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:12px;color:var(--accent);font-weight:600;">${mwo.fmea.rule_id}</span>
+            <span class="badge ${mwo.fmea.rpn >= 120 ? "badge-crit" : "badge-ok"}">${t("rpn_badge")} ${mwo.fmea.rpn}</span>
+          </div>
+          <div style="font-size:13px;margin-bottom:4px;"><strong>${t("failure_mode")}:</strong> ${mwo.fmea.failure_mode}</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:10px;"><strong>${t("probable_cause")}:</strong> ${mwo.fmea.probable_cause}</div>
+          <div style="font-size:11px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">${t("checklist")}</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">${steps}</div>
+        `;
+      } else {
+        fmeaEl.innerHTML = `<div style="font-size:12px;color:var(--muted);">${t("no_rule_matched")}</div>`;
+      }
+
+      document.getElementById("trStatus").value = mwo.status;
+      document.getElementById("trNotes").value = mwo.resolution_notes || "";
+      document.getElementById("trError").textContent = "";
+
+      const partSelect = document.getElementById("trPart");
+      partSelect.innerHTML = `<option value="">${t("none")}</option>` + state.parts.map((p) =>
+        `<option value="${p.part_sku}">${p.part_sku} — ${p.name} (${p.qty_on_hand})</option>`
+      ).join("");
+
+      const canEdit = state.user && ["admin", "engineer", "technician"].includes(state.user.role);
+      document.getElementById("transitionForm").classList.toggle("hidden", !canEdit);
+      document.getElementById("drawerOverlay").classList.add("open");
+    }
+
+    // Event bindings
+    document.querySelectorAll("#langSwitcher button").forEach((btn) => {
+      btn.addEventListener("click", () => loadLang(btn.dataset.lang));
+    });
+
+    document.getElementById("authForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("authError");
+      errEl.textContent = "";
+      const username = document.getElementById("authUser").value.trim();
+      const password = document.getElementById("authPass").value;
+      try {
+        const endpoint = state.needsSetup ? "/api/v1/auth/setup" : "/api/v1/auth/login";
+        await api(endpoint, { method: "POST", body: JSON.stringify({ username, password }) });
+        document.getElementById("authPass").value = "";
+        await checkAuth();
+      } catch (err) {
+        errEl.textContent = state.needsSetup ? t("setup_error") : t("auth_error");
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await api("/api/v1/auth/logout", { method: "POST" });
+      await checkAuth();
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", refreshData);
+    document.getElementById("simulateFaultBtn").addEventListener("click", async () => {
+      await api("/api/v1/demo/simulate-bearing-fault", { method: "POST" });
+      await refreshData();
+    });
+    document.getElementById("closeDrawerBtn").addEventListener("click", () => {
+      document.getElementById("drawerOverlay").classList.remove("open");
+    });
+
+    document.getElementById("transitionForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!state.activeMwo) return;
+      const errEl = document.getElementById("trError");
+      errEl.textContent = "";
+      try {
+        const partSku = document.getElementById("trPart").value || null;
+        await api(`/api/v1/mwo/${state.activeMwo.mwo_id}/transition`, {
+          method: "POST",
+          body: JSON.stringify({
+            status: document.getElementById("trStatus").value,
+            resolution_notes: document.getElementById("trNotes").value || null,
+            part_sku: partSku,
+            qty_used: 1,
+          }),
+        });
+        document.getElementById("drawerOverlay").classList.remove("open");
+        await refreshData();
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    });
+
+    document.getElementById("newMwoBtn").addEventListener("click", () => {
+      document.getElementById("newMwoError").textContent = "";
+      document.getElementById("newMwoOverlay").classList.add("open");
+    });
+    document.getElementById("cancelNewMwoBtn").addEventListener("click", () => {
+      document.getElementById("newMwoOverlay").classList.remove("open");
+    });
+    document.getElementById("newMwoForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("newMwoError");
+      errEl.textContent = "";
+      try {
+        await api("/api/v1/mwo", {
+          method: "POST",
+          body: JSON.stringify({
+            asset_id: document.getElementById("mwoAsset").value,
+            priority: document.getElementById("mwoPriority").value,
+            symptom_signature: document.getElementById("mwoSymptom").value,
+            source: "MANUAL",
+          }),
+        });
+        document.getElementById("newMwoOverlay").classList.remove("open");
+        await refreshData();
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    });
+
+    (async () => {
+      await loadLang(state.lang);
+      await checkAuth();
+    })();
+  </script>
+</body>
+</html>
