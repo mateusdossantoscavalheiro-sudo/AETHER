@@ -222,6 +222,22 @@ Stopping the `press_01` simulator triggered a Sparkplug B **`DDEATH`** certifica
 
 <img src="docs/images/04_live_ddeath_to_mwo.png" alt="Live VIGILIA DDEATH on press_01 automatically opening MWO-2026-0008 in AETHER" width="100%" />
 
+### 7.5. Live 3-System Ecosystem Validation (`VIGILIA + VECTIS + AETHER`)
+
+All three layers of the Viraldi industrial suite running **live and synchronized simultaneously** across all four assets (`press_01`, `cnc_01`, `conveyor_01`, `robot_01`):
+
+- **VIGILIA (UNS / SCADA):** publishes real-time OPC UA → Sparkplug B 3.0 frames (`DDATA` / `DDEATH`).
+- **VECTIS (EMS):** reads the live historian state (`VIGILIA: SYNC ON`) and drops power draw automatically when an asset enters `FAULT`.
+- **AETHER (CMMS):** subscribes to Sparkplug B, opens `CRITICAL` MWOs in real time across every asset, clears the `(asset_id, signature)` cooldown automatically on `CLOSED`, and refreshes the HUD every **2 seconds**.
+
+**`cnc_01` live `FAULT` → VECTIS `0.9 kW` → AETHER `MWO-2026-0022` (`HIGH_VIB_NORMAL_TEMP`, `RPN 140`):**
+
+<img src="docs/images/05_ecosystem_live_cnc_fault.jpg" alt="VIGILIA, VECTIS, and AETHER running live together on cnc_01 FAULT opening MWO-2026-0022" width="100%" />
+
+**`conveyor_01` live `FAULT` → VECTIS `0.3 kW` → AETHER `MWO-2026-0023` (`HIGH_VIB_NORMAL_TEMP`, `RPN 140`):**
+
+<img src="docs/images/06_ecosystem_live_conveyor_fault.jpg" alt="VIGILIA, VECTIS, and AETHER running live together on conveyor_01 FAULT opening MWO-2026-0023" width="100%" />
+
 ---
 
 ## 8. Database Schema (`aether_cmms.db`)
@@ -412,7 +428,9 @@ AETHER/
 │       ├── 01_aether_baseline.png
 │       ├── 02_vigilia_preexisting_faults.png
 │       ├── 03_live_fault_to_mwo.png
-│       └── 04_live_ddeath_to_mwo.png
+│       ├── 04_live_ddeath_to_mwo.png
+│       ├── 05_ecosystem_live_cnc_fault.jpg
+│       └── 06_ecosystem_live_conveyor_fault.jpg
 ├── engine/
 │   ├── db.py                  # SQLite WAL schema & connection helpers
 │   ├── fmea_engine.py         # Signature classifier, RPN calc & checklists

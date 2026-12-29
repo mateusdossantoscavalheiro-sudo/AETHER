@@ -749,9 +749,25 @@
       }
     });
 
+    let isRefreshing = false;
+    async function pollLive() {
+      if (document.hidden || isRefreshing) return;
+      const appEl = document.getElementById("appMain");
+      if (!appEl || appEl.classList.contains("hidden")) return;
+      isRefreshing = true;
+      try {
+        await refreshData();
+      } catch (_err) {
+        // Ignore transient polling errors
+      } finally {
+        isRefreshing = false;
+      }
+    }
+
     (async () => {
       await loadLang(state.lang);
       await checkAuth();
+      setInterval(pollLive, 2000);
     })();
   </script>
 </body>

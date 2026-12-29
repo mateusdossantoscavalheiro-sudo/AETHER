@@ -7,10 +7,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+
+load_dotenv()
 
 from dashboard import auth
 from engine.db import cmms_session, init_cmms_db
@@ -502,6 +505,9 @@ def transition_mwo(
                     "qty_on_hand": new_qty,
                     "min_stock": int(part["min_stock"]),
                 }
+
+    if new_status == "CLOSED":
+        mqtt_bridge.cooldown.clear(mwo["asset_id"], mwo["symptom_signature"])
 
     client_ip = auth.get_client_ip(request.headers, request.client.host if request.client else None)
     auth.write_audit_log(

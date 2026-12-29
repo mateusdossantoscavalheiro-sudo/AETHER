@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 import time
 from datetime import datetime, timezone
 from typing import Any
 
+from dotenv import load_dotenv
+
 from engine.db import cmms_session
 from engine.fmea_engine import classify_symptoms, match_fmea_rule
+
+load_dotenv()
+logger = logging.getLogger("aether.mqtt")
 
 try:
     import paho.mqtt.client as mqtt
@@ -81,6 +87,16 @@ class CooldownTracker:
                 return False
             self._last_seen[key] = now
             return True
+
+    def clear(self, asset_id: str, signature: str | None = None) -> None:
+        """Clear cooldown for an asset (and optional signature) after an MWO is closed."""
+        with self._lock:
+            if signature is not None:
+                self._last_seen.pop((asset_id, signature.upper()), None)
+            else:
+                keys = [k for k in self._last_seen if k[0] == asset_id]
+                for k in keys:
+                    self._last_seen.pop(k, None)
 
     def reset(self) -> None:
         with self._lock:
@@ -261,8 +277,9 @@ class AetherMqttBridge:
         self.tls_enabled = os.getenv("MQTT_TLS_ENABLED", "false").lower() in ("1", "true", "yes")
         self.ca_cert = os.getenv("MQTT_CA_CERT")
         self.client_id = os.getenv("MQTT_CLIENT_ID", "aether_cmms_v1")
+        cooldown_sec = int(os.getenv("MQTT_COOLDOWN_SECONDS", str(DEFAULT_COOLDOWN_SECONDS)))
         self._client: Any = None
-        self.cooldown = CooldownTracker()
+        self.cooldown = CooldownTracker(cooldown_seconds=cooldown_sec)
 
     def start(self) -> bool:
         if not self.enabled or not HAS_PAHO:
@@ -301,6 +318,16 @@ class AetherMqttBridge:
             client.subscribe(TOPIC_ANOMALY, qos=1)
             client.subscribe(TOPIC_DDEATH, qos=1)
             client.subscribe(TOPIC_DDATA, qos=1)
+            logger.info(
+                "MQTT connected to %s:%s | subscribed: %s, %s, %s",
+                self.host,
+                self.port,
+                TOPIC_ANOMALY,
+                TOPIC_DDEATH,
+                TOPIC_DDATA,
+            )
+        else:
+            logger.warning("MQTT connection failed with rc=%s (%s:%s)", rc, self.host, self.port)
 
     def _on_message(self, client: Any, userdata: Any, msg: Any) -> None:
         topic = str(msg.topic)
@@ -318,7 +345,10 @@ class AetherMqttBridge:
                 cooldown=self.cooldown,
             )
             if result.get("created"):
+                logger.info("DDEATH -> created %s for %s", result["payload"]["mwo_id"], asset_id)
                 self.publish_mwo(result["payload"])
+            else:
+                logger.debug("DDEATH skipped for %s: %s", asset_id, result.get("reason"))
             return
 
         # Sparkplug B DDATA (Protobuf binary telemetry; trigger only on status == FAULT)
@@ -339,7 +369,15 @@ class AetherMqttBridge:
                 cooldown=self.cooldown,
             )
             if result.get("created"):
+                logger.info(
+                    "DDATA FAULT -> created %s for %s (%s)",
+                    result["payload"]["mwo_id"],
+                    asset_id,
+                    result["payload"]["symptom_signature"],
+                )
                 self.publish_mwo(result["payload"])
+            else:
+                logger.debug("DDATA FAULT skipped for %s: %s", asset_id, result.get("reason"))
             return
 
         # JSON ML anomaly payload (supports VIGILIA's exact GET /api/v1/ml/anomaly schema)
